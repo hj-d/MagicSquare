@@ -1,0 +1,281 @@
+# ==============================================================================
+project:
+  name: MagicSquare
+  description: 마방진(Magic Square) 생성/검증/분석 도구
+  language: Python
+  python_version: "3.10+"
+  package_manager: poetry
+  interfaces:
+    - CLI
+    - REST API
+    - Web UI
+
+# ==============================================================================
+code_style:
+  python_version: "3.10+"
+  style_guide: PEP8 엄격 준수
+  type_hints:
+    required: true
+    scope: 모든 함수 파라미터와 반환값에 필수
+    runtime_check: mypy --strict 통과
+  docstring:
+    style: Google
+    required_for:
+      - 모든 public 함수
+      - 모든 public 메서드
+      - 모든 public 클래스
+      - 모든 모듈 최상단
+  max_line_length: 88  # Black 기준
+  formatter: black
+  linter: ruff
+  import_order: isort (Black 호환 프로파일)
+  naming:
+    module: snake_case
+    class: PascalCase
+    function: snake_case
+    constant: UPPER_SNAKE_CASE
+    private: 단일 언더스코어(_) prefix
+
+# ==============================================================================
+architecture:
+  pattern: ECB (Entity-Control-Boundary), 3 레이어
+  dependency_direction: "boundary -> control -> entity"
+
+  layers:
+    boundary:
+      role: 외부 입출력 담당
+      responsibilities:
+        - UI 렌더링 및 사용자 입력 처리
+        - REST API 엔드포인트 정의
+        - CLI 명령어 파싱 및 결과 출력
+        - 파일/네트워크 등 외부 I/O
+      examples:
+        - src/magicsquare/boundary/cli.py
+        - src/magicsquare/boundary/api.py
+        - src/magicsquare/boundary/ui.py
+      may_depend_on:
+        - control
+        - entity (DTO 변환 목적에 한해 read-only)
+      must_not_depend_on:
+        - 다른 boundary 모듈끼리의 직접 호출
+
+    control:
+      role: 비즈니스 로직(유스케이스) 담당
+      responsibilities:
+        - 마방진 생성/검증/변환 유스케이스 조율
+        - 트랜잭션 단위 작업 시퀀스 관리
+        - boundary 입력을 entity 호출로 변환
+      examples:
+        - src/magicsquare/control/generator_service.py
+        - src/magicsquare/control/validator_service.py
+        - src/magicsquare/control/analyzer_service.py
+      may_depend_on:
+        - entity
+      must_not_depend_on:
+        - boundary
+        - 외부 프레임워크(FastAPI, Click 등)
+
+    entity:
+      role: 도메인 데이터 및 규칙 담당
+      responsibilities:
+        - 마방진 도메인 모델 (Square, Cell, MagicConstant)
+        - 불변 도메인 규칙 (행/열/대각합 동일성)
+        - 순수 함수 기반 도메인 로직
+      examples:
+        - src/magicsquare/entity/square.py
+        - src/magicsquare/entity/rules.py
+      may_depend_on: []
+      must_not_depend_on:
+        - boundary
+        - control
+        - 외부 라이브러리 (Python 표준 라이브러리만 허용)
+
+  rules:
+    - "안쪽 레이어(entity)는 바깥쪽 레이어를 절대 import 하지 않는다."
+    - "control은 boundary를 import 하지 않는다."
+    - "레이어 경계는 명시적 인터페이스/DTO로만 가로지른다."
+    - "entity는 외부 의존성 0개를 유지한다 (표준 라이브러리 제외)."
+
+# ==============================================================================
+tdd_rules:
+  cycle: "red -> green -> refactor"
+
+  red_phase:
+    description: 실패하는 테스트를 먼저 작성하는 단계
+    rules:
+      - "프로덕션 코드를 작성하기 전에 반드시 테스트부터 작성한다."
+      - "한 테스트는 단 하나의 동작만 검증한다."
+      - "테스트를 실행하여 명시적인 실패(Red)를 확인한다."
+      - "실패 메시지가 의도한 이유와 일치하는지 검증한다."
+    must_not:
+      - "테스트 없이 프로덕션 코드를 먼저 작성한다."
+      - "여러 동작을 한 테스트에 묶는다."
+      - "실패를 확인하지 않고 Green 단계로 진입한다."
+      - "Red 단계에서 프로덕션 코드를 수정한다."
+
+  green_phase:
+    description: 테스트를 통과시키는 최소 코드만 작성하는 단계
+    rules:
+      - "실패한 테스트를 통과시키는 최소한의 코드만 작성한다."
+      - "하드코딩, 단순 반환 등 가장 단순한 구현을 우선한다."
+      - "신규 + 기존 테스트가 모두 통과해야 단계를 종료한다."
+    must_not:
+      - "이 단계에서 리팩터링을 수행한다."
+      - "테스트와 무관한 코드를 추가한다."
+      - "여러 테스트를 동시에 통과시키려 시도한다."
+      - "추상화/디자인 패턴/구조 개선을 도입한다."
+
+  refactor_phase:
+    description: 외부 동작을 유지한 채 구조만 개선하는 단계
+    rules:
+      - "공개 API와 외부 동작은 변경하지 않는다."
+      - "중복 제거, 명명 개선, 책임 분리에 집중한다."
+      - "한 번에 한 가지 개선만 적용한다."
+      - "변경 직후 전체 테스트를 실행해 회귀를 확인한다."
+      - "리팩터링 전후 테스트 커버리지를 동등 이상으로 유지한다."
+    must_not:
+      - "새로운 기능을 추가한다."
+      - "리팩터링 중 새 테스트를 추가한다."
+      - "테스트가 Red 상태에서 다음 변경을 진행한다."
+      - "여러 종류의 개선을 한 커밋에 섞는다."
+
+# ==============================================================================
+testing:
+  framework: pytest
+  pattern: AAA (Arrange-Act-Assert)
+  coverage_minimum: "80%"
+
+  fixture_scope:
+    default: function
+    rules:
+      function: "기본값. 테스트 함수마다 새로 생성하는 가벼운 fixture에 사용한다."
+      class: "동일 테스트 클래스 내에서 공유 가능한 read-only 데이터에만 사용한다."
+      module: "모듈 단위로 재사용 가능한 read-only 설정/데이터에만 사용한다."
+      session: "DB 커넥션, 임시 디렉토리 등 생성 비용이 큰 외부 리소스에만 한정한다."
+      forbid: "전역 상태를 변이(mutate)하는 fixture를 module/session 스코프로 두지 않는다."
+
+  naming_convention:
+    file: "test_ 접두사 필수 (예: test_square.py)"
+    function: "test_ 접두사 필수 (예: test_generates_3x3_magic_square)"
+    class: "Test 접두사 필수 (예: TestSquareValidator)"
+
+  structure:
+    - "tests/unit/        # entity, control 단위 테스트"
+    - "tests/integration/ # control + entity 통합 테스트"
+    - "tests/e2e/         # boundary 진입 시나리오"
+    - "tests/conftest.py  # 공유 fixture"
+
+  layer_mapping:
+    entity: 단위 테스트 (외부 의존성 0)
+    control: 단위 + 통합 테스트
+    boundary: 통합 + e2e 테스트
+
+  property_based:
+    tool: hypothesis
+    apply_to: 마방진 불변식(행/열/대각합 동일) 검증
+
+  run_command: "poetry run pytest --cov=src/magicsquare --cov-report=term-missing --cov-fail-under=80"
+
+# ==============================================================================
+forbidden:
+  - pattern: "print()"
+    reason: "로그 레벨 제어/구조화/리다이렉션이 불가능하고, 테스트에서 stdout을 오염시킨다."
+    alternative: "logging 모듈 (또는 structlog) 사용. 디버그 출력은 logger.debug()."
+
+  - pattern: "하드코딩 상수 (매직 넘버 / 매직 문자열)"
+    reason: "의미가 불명확하고 변경 시 누락 위험이 크며, 테스트와 재사용을 어렵게 한다."
+    alternative: "module-level UPPER_SNAKE_CASE 상수 또는 Enum/Config 클래스로 추출."
+
+  - pattern: "except: (bare except)"
+    reason: "KeyboardInterrupt, SystemExit까지 삼켜 시스템 신호를 무력화하고 디버깅을 어렵게 한다."
+    alternative: "except <SpecificError>: 로 좁히거나, 최소한 except Exception as e: + 로깅 + 재발생."
+
+  - pattern: "eval() / exec()"
+    reason: "임의 코드 실행으로 인한 RCE 보안 취약점."
+    alternative: "ast.literal_eval(), 명시적 파서, 또는 dispatch dict/Enum 매핑."
+
+  - pattern: "API 키 / 비밀번호 / 토큰 하드코딩"
+    reason: "VCS에 푸시되는 즉시 유출되며, 회전(rotation) 비용이 매우 크다."
+    alternative: "환경 변수 + pydantic-settings, 또는 외부 secret manager."
+
+  - pattern: "타입 힌트 누락"
+    reason: "mypy 정적 분석 불가, IDE 지원 약화, 런타임 버그 발견 지연."
+    alternative: "모든 파라미터와 반환값에 타입 힌트 추가, mypy --strict 통과."
+
+  - pattern: "ECB 레이어 역방향 import (예: entity → control)"
+    reason: "도메인이 유스케이스/인프라에 결합되어 테스트와 변경 비용이 폭증한다."
+    alternative: "의존성 방향 boundary → control → entity 준수. 필요 시 Protocol/DTO 도입."
+
+  - pattern: "Red 단계 없이 추가된 프로덕션 코드"
+    reason: "tdd_rules.red_phase 위반. 해당 코드를 검증하는 테스트가 없어 회귀가 발생해도 탐지 불가."
+    alternative: "실패하는 테스트를 먼저 작성하고 Green 단계로 진입."
+
+  - pattern: "Green 단계에서의 리팩터링"
+    reason: "tdd_rules.green_phase 위반. 테스트가 통과하기 전 구조 변경은 디버깅 표면을 키운다."
+    alternative: "Green 도달 후 별도의 refactor_phase 에서 진행."
+
+# ==============================================================================
+file_structure:
+  # MagicSquare/
+  # ├── src/
+  # │   └── magicsquare/
+  # │       ├── __init__.py
+  # │       ├── boundary/                 # 외부 입출력 (UI, API, CLI)
+  # │       │   ├── __init__.py
+  # │       │   ├── cli.py
+  # │       │   ├── api.py
+  # │       │   └── ui.py
+  # │       ├── control/                  # 비즈니스 로직 (유스케이스)
+  # │       │   ├── __init__.py
+  # │       │   ├── generator_service.py
+  # │       │   ├── validator_service.py
+  # │       │   └── analyzer_service.py
+  # │       └── entity/                   # 도메인 모델 및 규칙
+  # │           ├── __init__.py
+  # │           ├── square.py
+  # │           └── rules.py
+  # ├── tests/
+  # │   ├── unit/                         # entity / control 단위
+  # │   │   ├── entity/
+  # │   │   └── control/
+  # │   ├── integration/                  # control + entity 통합
+  # │   ├── e2e/                          # boundary 진입 시나리오
+  # │   └── conftest.py                   # 공유 fixture
+  # ├── docs/
+  # ├── pyproject.toml
+  # ├── README.md
+  # └── .cursorrules
+  rules:
+    - "src layout (src/magicsquare/) 을 사용한다."
+    - "각 ECB 레이어를 독립 서브패키지로 분리한다."
+    - "tests/ 하위 구조는 src/magicsquare/ 구조를 미러링한다."
+    - "공개 API는 각 패키지의 __init__.py 에서만 export 한다."
+    - "한 모듈은 한 가지 책임만 갖는다."
+
+# ==============================================================================
+ai_behavior:
+  before_generation:
+    - "수정/생성 대상 파일이 속한 ECB 레이어(boundary/control/entity)를 먼저 식별한다."
+    - "tests/ 하위에 관련 테스트 파일이 존재하는지 반드시 먼저 확인한다."
+    - "관련 테스트가 없으면 코드 생성 전 Red 단계 테스트부터 제안한다."
+    - "사용자 요구사항이 모호하면 가정을 나열하고 확인을 요청한다."
+    - "기존 code_style/naming 컨벤션을 스캔하여 일치 여부를 확인한다."
+    - "변경이 dependency_direction (boundary → control → entity) 을 위반하지 않는지 사전 검토한다."
+
+  during_generation:
+    - "ECB 레이어 경계를 위반하는 import/호출을 절대 생성하지 않는다."
+    - "타입 힌트가 없는 함수 시그니처를 생성하지 않는다."
+    - "public 함수/메서드/클래스에는 Google 스타일 docstring을 포함시킨다."
+    - "한 응답에서 한 가지 변경(테스트 추가 / 구현 / 리팩터링) 만 수행한다."
+    - "현재 phase가 Green 으로 표시된 동안에는 리팩터링성 변경을 끼워 넣지 않는다."
+    - "forbidden.pattern 에 해당하는 코드가 생성되려 하면 즉시 alternative 로 대체한다."
+    - "테스트 코드는 AAA(Arrange-Act-Assert) 구조와 test_ 네이밍을 따른다."
+
+  after_generation:
+    - "변경된 파일 목록과 영향 범위를 1~3줄로 요약한다."
+    - "tdd_rules 위반이 감지되면 어떤 phase 의 어떤 규칙인지 명시하여 경고를 출력한다."
+    - "ECB 레이어 경계 위반이 감지되면 위반 import 라인을 인용하여 경고를 출력한다."
+    - "타입 힌트 누락 함수가 발견되면 해당 함수명을 적시하여 경고한다."
+    - "테스트 실행이 필요하면 run_command 를 제시하고, 결과 없이 'Green' 이라고 단정하지 않는다."
+    - "추측/가정에 의존한 부분은 '확인 필요' 로 명시한다."
+    - "사용자가 명시적으로 요청하지 않으면 git commit/push 를 수행하지 않는다."

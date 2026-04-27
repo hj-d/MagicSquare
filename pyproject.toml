@@ -1,0 +1,59 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "magicsquare"
+version = "0.1.0"
+description = "4x4 Magic Square — Clean Architecture x Dual-Track TDD training project"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Magic Square TDD" }]
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "pytest-cov>=5.0",
+  "coverage[toml]>=7.4",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+addopts = [
+  "-ra",
+  "--strict-markers",
+  "--strict-config",
+  "--import-mode=importlib",
+]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = [
+  "integration: end-to-end integration tests",
+  "architecture: static architecture tests",
+  "contract: cross-adapter contract tests",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["magicsquare"]
+omit = [
+  "*/tests/*",
+  "*/__init__.py",
+]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+precision = 1
+exclude_lines = [
+  "pragma: no cover",
+  "raise NotImplementedError",
+  "if __name__ == .__main__.:",
+]
+
+[tool.coverage.paths]
+source = ["src/magicsquare", "*/site-packages/magicsquare"]
