@@ -87,6 +87,19 @@ python demo.py
 
 데모는 [Albrecht Dürer 4×4 마방진](https://en.wikipedia.org/wiki/Magic_square#Albrecht_D%C3%BCrer's_magic_square) 을 기반으로 빈칸 위치만 바꿔 가며 정상/역순/실패 케이스, 그리고 InMemory ↔ File Repository 어댑터 교체를 출력한다.
 
+### 2.6 GUI 실행 (PyQt6 Screen 레이어)
+
+```bash
+python -m pip install -e ".[gui]"
+python -m magicsquare        # 또는: python -m magicsquare.gui
+```
+
+PyQt6 기반 4×4 입력 그리드 + 「풀기」 버튼이 뜬다. 빈칸은 `0` 으로 둔다.
+잘못된 입력은 `boundary` 의 Frozen 메시지를 그대로 다이얼로그로 표시한다.
+Screen 레이어(`src/magicsquare/gui/`)는 `domain` / `application` 을 직접
+import 하지 않으며, composition root 가 `MagicSquareApp.solve` 를
+주입한다 (DT-01).
+
 ---
 
 ## 3. 입출력 계약 (Frozen Contract)

@@ -17,6 +17,12 @@ dev = [
   "pytest-cov>=5.0",
   "coverage[toml]>=7.4",
 ]
+gui = [
+  "PyQt6>=6.5",
+]
+
+[project.scripts]
+magicsquare-gui = "magicsquare.gui.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
